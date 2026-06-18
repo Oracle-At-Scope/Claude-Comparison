@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Team Cost Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f0f5; color: #1d1d1f;
+      font-size: 14px; line-height: 1.4;
+    }
+
+    /* ── TOP BAR ── */
+    .top-bar {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 10px 20px; background: #fff;
+      border-bottom: 1px solid #e0e0e5; flex-shrink: 0;
+    }
+    .top-title { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
+    .top-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .top-controls label { font-size: 12px; color: #888; font-weight: 500; white-space: nowrap; }
+    .ctrl-sep { width: 1px; height: 20px; background: #e0e0e5; flex-shrink: 0; }
+
+    /* Set-all toggle */
+    .set-all-toggle { display: flex; background: #f0f0f5; border-radius: 7px; overflow: hidden; }
+    .set-all-toggle button {
+      border: none; cursor: pointer; padding: 5px 13px; font-size: 12px;
+      font-weight: 500; background: transparent; color: #888; transition: all 0.15s;
+    }
+    .set-all-toggle button:hover { background: #e4e4ec; color: #444; }
+
+    .top-note { font-size: 11px; color: #bbb; }
+
+    /* ── USAGE NOTES BAR ── */
+    .usage-bar {
+      display: flex; gap: 10px; padding: 8px 20px;
+      background: #fafafa; border-bottom: 1px solid #e8e8ed; flex-shrink: 0;
+    }
+    .usage-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; color: #555; background: #fff;
+      border: 1px solid #e0e0e5; border-radius: 20px; padding: 4px 12px;
+    }
+    .usage-pill .badge {
+      font-size: 11px; font-weight: 700; padding: 1px 7px;
+      border-radius: 10px; white-space: nowrap;
+    }
+    .usage-pill.std .badge  { background: #e8f4ea; color: #2a7a3a; }
+    .usage-pill.prem .badge { background: #f0ebff; color: #5b21b6; }
+
+    /* ── TWO-COLUMN LAYOUT ── */
+    .main-layout {
+      display: grid; grid-template-columns: 1fr 1fr;
+      height: calc(100% - 86px);
+      overflow: hidden;
+    }
+    .left-col  { overflow-y: auto; overflow-x: hidden; padding: 14px 16px 20px 20px; border-right: 1px solid #e0e0e5; }
+    .right-col { overflow-y: auto; overflow-x: hidden; padding: 14px 20px 20px 16px; }
+
+    /* ── SECTION LABEL ── */
+    .section-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.7px; color: #aaa; margin-bottom: 7px;
+    }
+
+    /* ── ROSTER TABLE ── */
+    .roster-wrap {
+      background: #fff; border: 1px solid #e0e0e5; border-radius: 10px;
+      overflow: hidden; margin-bottom: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: #fafafa; font-size: 10.5px; font-weight: 600; color: #aaa;
+      text-transform: uppercase; letter-spacing: 0.4px; padding: 8px 10px;
+      border-bottom: 1px solid #eee; text-align: left;
+    }
+    thead th:last-child { text-align: center; width: 32px; }
+    tbody tr { border-bottom: 1px solid #f2f2f5; transition: background 0.1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #fafafe; }
+    td { padding: 6px 10px; vertical-align: middle; }
+
+    .name-input {
+      border: none; background: transparent; font-size: 13px; font-weight: 500;
+      color: #1d1d1f; width: 90px; padding: 3px 5px; border-radius: 5px;
+      font-family: inherit; outline: none; transition: background 0.12s;
+    }
+    .name-input:hover, .name-input:focus { background: #f0f0f5; }
+
+    .plan-select {
+      border: 1px solid #d0d0d5; border-radius: 6px; padding: 4px 20px 4px 7px;
+      font-size: 12px; font-family: inherit; background: #fff; color: #1d1d1f;
+      cursor: pointer; outline: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23aaa'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 6px center;
+    }
+    .plan-select.premium { border-color: #a78bfa; color: #5b21b6; font-weight: 500; }
+
+    /* Per-row billing toggle */
+    .row-billing { display: flex; background: #f0f0f5; border-radius: 6px; overflow: hidden; }
+    .row-billing button {
+      border: none; cursor: pointer; padding: 3px 9px; font-size: 11px;
+      font-weight: 500; background: transparent; color: #999; transition: all 0.12s;
+      white-space: nowrap;
+    }
+    .row-billing button.active {
+      background: #fff; color: #1d1d1f;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1); border-radius: 5px;
+    }
+    .row-billing button.active.monthly-active { color: #b05020; }
+
+    .seat-cost { font-size: 12px; color: #444; white-space: nowrap; }
+    .seat-cost .saving { font-size: 10px; color: #2a7a3a; }
+
+    .remove-btn {
+      background: none; border: none; cursor: pointer; color: #d0d0d5;
+      font-size: 16px; line-height: 1; padding: 3px 5px; border-radius: 5px;
+      transition: all 0.12s; display: block; margin: 0 auto;
+    }
+    .remove-btn:hover { background: #fff0f0; color: #e05050; }
+
+    .add-user-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 13px; font-size: 12.5px; font-weight: 500;
+      border: 1.5px dashed #c8c8d0; border-radius: 8px; cursor: pointer;
+      background: transparent; color: #888; transition: all 0.12s;
+    }
+    .add-user-btn:hover { border-color: #5a7af7; color: #5a7af7; background: #f5f6ff; }
+
+    .warning-banner {
+      display: none; background: #fff8e7; border: 1px solid #f5c842;
+      border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #7a5c00;
+      margin-top: 10px; align-items: center; gap: 6px;
+    }
+    .warning-banner.visible { display: flex; }
+
+    /* ── TOTALS ── */
+    .totals-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .stat-card { background: #fff; border: 1px solid #e0e0e5; border-radius: 10px; padding: 12px 14px; }
+    .stat-card.highlight { border-color: #5a7af7; background: #f8f9ff; }
+    .stat-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #aaa; margin-bottom: 4px; }
+    .stat-main { font-size: 18px; font-weight: 700; color: #1d1d1f; letter-spacing: -0.3px; }
+    .stat-sub  { font-size: 11px; color: #bbb; margin-top: 2px; }
+
+    /* Mixed billing alert */
+    .mixed-alert {
+      display: none; background: #fff8e7; border: 1px solid #f5c842;
+      border-radius: 8px; padding: 7px 12px; font-size: 11.5px; color: #7a5c00;
+      margin-bottom: 8px; gap: 6px; align-items: flex-start; line-height: 1.4;
+    }
+    .mixed-alert.visible { display: flex; }
+
+    /* ── BREAKDOWN ── */
+    .breakdown-wrap {
+      background: #fff; border: 1px solid #e0e0e5; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 14px;
+    }
+    .breakdown-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 0; border-bottom: 1px solid #f2f2f5; font-size: 12.5px;
+    }
+    .breakdown-row:last-child { border-bottom: none; }
+    .breakdown-label { display: flex; align-items: center; gap: 7px; }
+    .seat-badge {
+      display: inline-block; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 6px; border-radius: 4px;
+    }
+    .seat-badge.standard { background: #e8f4ea; color: #2a7a3a; }
+    .seat-badge.premium  { background: #f0ebff; color: #5b21b6; }
+    .breakdown-amount { font-weight: 600; color: #1d1d1f; }
+    .breakdown-note   { font-size: 11px; color: #bbb; }
+
+    /* ── COMPARISON ── */
+    .comp-note-bar {
+      font-size: 11px; color: #aaa; margin-bottom: 8px;
+    }
+    .comparison-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .comp-card { background: #fff; border: 1px solid #e0e0e5; border-radius: 10px; padding: 12px 14px; }
+    .comp-card.current { border-color: #5a7af7; box-shadow: 0 0 0 3px rgba(90,122,247,0.07); }
+    .comp-tag {
+      display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.4px;
+      text-transform: uppercase; padding: 2px 6px; border-radius: 4px; margin-bottom: 5px;
+    }
+    .comp-tag.current-tag { background: #e8eeff; color: #3a5bcd; }
+    .comp-tag.cheaper     { background: #e8f4ea; color: #2a7a3a; }
+    .comp-tag.pricier     { background: #fff0e8; color: #b05020; }
+    .comp-tag.default-tag { background: #f5f5f7; color: #666; }
+    .comp-title     { font-size: 12px; font-weight: 600; color: #1d1d1f; margin-bottom: 2px; }
+    .comp-note      { font-size: 11px; color: #999; margin-bottom: 8px; line-height: 1.35; }
+    .comp-price-nzd { font-size: 17px; font-weight: 700; color: #1d1d1f; letter-spacing: -0.3px; }
+    .comp-price-sub { font-size: 11px; color: #bbb; margin-top: 1px; }
+
+    /* ── PRESETS ── */
+    .presets-wrap {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+    }
+    .preset-group {
+      background: #fff; border: 1px solid #e0e0e5; border-radius: 10px; padding: 10px 12px;
+    }
+    .preset-group-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #aaa; margin-bottom: 7px;
+    }
+    .preset-btns { display: flex; gap: 6px; }
+    .preset-btn {
+      flex: 1; border: 1px solid #e0e0e5; border-radius: 6px; padding: 5px 8px;
+      font-size: 12px; font-weight: 500; background: #fafafa; color: #555;
+      cursor: pointer; transition: all 0.12s; text-align: center;
+    }
+    .preset-btn:hover { border-color: #5a7af7; color: #5a7af7; background: #f5f6ff; }
+    .preset-btn.active { border-color: #5a7af7; background: #5a7af7; color: #fff; }
+    .preset-btn .sub { display: block; font-size: 10px; font-weight: 400; opacity: 0.75; margin-top: 1px; }
+
+    /* ── FOOTER ── */
+    .footer-note { font-size: 11px; color: #bbb; line-height: 1.55; border-top: 1px solid #e8e8ed; padding-top: 12px; }
+    .footer-note strong { color: #999; }
+    .footer-note a { color: #5a7af7; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="top-title">Claude Team Cost Calculator</div>
+    <div class="top-controls">
+      <label>Set all billing</label>
+      <div class="set-all-toggle">
+        <button onclick="setAllBilling('annual')">Annual (save 20%)</button>
+        <button onclick="setAllBilling('monthly')">Monthly</button>
+      </div>
+      <span class="ctrl-sep"></span>
+      <span class="top-note">or set each person individually below</span>
+    </div>
+  </div>
+
+  <!-- USAGE NOTES -->
+  <div class="usage-bar">
+    <div class="usage-pill std">
+      <span class="badge">Team Standard</span>
+      1.25× more usage than Pro per session
+    </div>
+    <div class="usage-pill prem">
+      <span class="badge">Team Premium</span>
+      6.25× more usage than Pro per session
+    </div>
+  </div>
+
+  <!-- TWO-COLUMN LAYOUT -->
+  <div class="main-layout">
+
+    <!-- LEFT: ROSTER -->
+    <div class="left-col">
+      <div class="section-label" style="margin-top:0">Presets</div>
+      <div class="presets-wrap">
+        <div class="preset-group">
+          <div class="preset-group-label">Option 1 · Minimum buy-in (5 seats)</div>
+          <div class="preset-btns">
+            <button class="preset-btn" id="preset-opt1h1" onclick="loadPreset('opt1h1')">
+              Horizon 1
+              <span class="sub">Tasman on Premium</span>
+            </button>
+            <button class="preset-btn" id="preset-opt1post" onclick="loadPreset('opt1post')">
+              Post H1
+              <span class="sub">All Standard</span>
+            </button>
+          </div>
+        </div>
+        <div class="preset-group">
+          <div class="preset-group-label">Option 2 · Full team commit (11 seats)</div>
+          <div class="preset-btns">
+            <button class="preset-btn" id="preset-opt2h1" onclick="loadPreset('opt2h1')">
+              Horizon 1
+              <span class="sub">Tasman on Premium</span>
+            </button>
+            <button class="preset-btn" id="preset-opt2post" onclick="loadPreset('opt2post')">
+              Post H1
+              <span class="sub">All Standard</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Team roster</div>
+      <div class="roster-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Seat type</th>
+              <th>Billing</th>
+              <th>Cost/mo</th>
+              <th>✕</th>
+            </tr>
+          </thead>
+          <tbody id="roster-body"></tbody>
+        </table>
+      </div>
+      <button class="add-user-btn" onclick="addUser()">＋ Add user</button>
+      <div class="warning-banner" id="min-warning">
+        ⚠️ Team plan requires a minimum of 5 seats.
+      </div>
+    </div>
+
+    <!-- RIGHT: TOTALS + COMPARISON -->
+    <div class="right-col">
+
+      <div class="section-label">Live totals</div>
+
+      <div class="mixed-alert" id="mixed-alert">
+        ℹ️ <span id="mixed-alert-text">Your team has a mix of monthly and annual billing.</span>
+      </div>
+
+      <div class="totals-grid">
+        <div class="stat-card highlight">
+          <div class="stat-label">Monthly cost</div>
+          <div class="stat-main" id="total-nzd">—</div>
+          <div class="stat-sub" id="total-sub">NZD incl. GST</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Annual cost</div>
+          <div class="stat-main" id="total-annual-nzd">—</div>
+          <div class="stat-sub" id="total-annual-sub">NZD incl. GST</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Headcount</div>
+          <div class="stat-main" id="headcount">—</div>
+          <div class="stat-sub" id="headcount-sub">—</div>
+        </div>
+      </div>
+
+      <div class="breakdown-wrap">
+        <div id="breakdown-standard" class="breakdown-row" style="display:none">
+          <div class="breakdown-label">
+            <span class="seat-badge standard">Standard</span>
+            <span id="std-count-label">—</span>
+          </div>
+          <div>
+            <span class="breakdown-amount" id="std-subtotal">—</span>
+            <span class="breakdown-note" id="std-billing-note">—</span>
+          </div>
+        </div>
+        <div id="breakdown-premium" class="breakdown-row" style="display:none">
+          <div class="breakdown-label">
+            <span class="seat-badge premium">Premium</span>
+            <span id="prem-count-label">—</span>
+          </div>
+          <div>
+            <span class="breakdown-amount" id="prem-subtotal">—</span>
+            <span class="breakdown-note" id="prem-billing-note">—</span>
+          </div>
+        </div>
+        <div id="breakdown-savings" class="breakdown-row" style="display:none">
+          <div class="breakdown-label" style="color:#2a7a3a; font-size:12px;">
+            💰 Annual savings vs all-monthly
+          </div>
+          <div>
+            <span class="breakdown-amount" style="color:#2a7a3a;" id="savings-amount">—</span>
+            <span class="breakdown-note" id="savings-note">per year</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Scenario comparison <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#ccc;font-size:11px;">— all annual billing</span></div>
+      <div class="comparison-grid">
+        <div class="comp-card current">
+          <div class="comp-tag current-tag">Current mix</div>
+          <div class="comp-title">Your current setup</div>
+          <div class="comp-note" id="comp-current-note">—</div>
+          <div class="comp-price-nzd" id="comp-current-nzd">—</div>
+          <div class="comp-price-sub" id="comp-current-sub">—</div>
+        </div>
+        <div class="comp-card">
+          <div class="comp-tag cheaper">Lowest cost</div>
+          <div class="comp-title">Everyone on Standard</div>
+          <div class="comp-note">Tasman also on Standard — lowest cost, capped at 1.25× Pro usage.</div>
+          <div class="comp-price-nzd" id="comp-all-std-nzd">—</div>
+          <div class="comp-price-sub" id="comp-all-std-sub">—</div>
+        </div>
+        <div class="comp-card">
+          <div class="comp-tag default-tag">Recommended</div>
+          <div class="comp-title">All Standard + Tasman on Premium</div>
+          <div class="comp-note">Tasman gets 6.25× usage; everyone else on Standard.</div>
+          <div class="comp-price-nzd" id="comp-default-nzd">—</div>
+          <div class="comp-price-sub" id="comp-default-sub">—</div>
+        </div>
+        <div class="comp-card">
+          <div class="comp-tag pricier">Upper bound</div>
+          <div class="comp-title">Everyone on Premium</div>
+          <div class="comp-note">6.25× Pro per session for all team members.</div>
+          <div class="comp-price-nzd" id="comp-all-prem-nzd">—</div>
+          <div class="comp-price-sub" id="comp-all-prem-sub">—</div>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <strong>Tip:</strong> For a one-month heavy workload, keep the person on Standard and enable usage credits via the admin console — you only pay for what they use, and spend controls cap the cost. Upgrading to Premium annually locks in the higher rate for 12 months.<br>
+        <strong>Prices:</strong> NZD incl. GST · Standard NZ$50/mo or NZ$40/mo annual · Premium NZ$250/mo or NZ$200/mo annual.<br>
+        <strong>Source:</strong> <a href="https://support.claude.com/en/articles/9266767-what-is-the-team-plan" target="_blank">support.claude.com</a> · verified 16 June 2026 · prices subject to change.
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  // ─────────────────────────────────────────────────────────────────────────────
+  // PRICE CONSTANTS (NZD, incl. GST) — edit here if pricing changes
+  // ─────────────────────────────────────────────────────────────────────────────
+  const PRICES = {
+    standard: {
+      monthly: 50,  // NZD per seat per month, billed monthly
+      annual:  40,  // NZD per seat per month, billed annually
+    },
+    premium: {
+      monthly: 250, // NZD per seat per month, billed monthly
+      annual:  200, // NZD per seat per month, billed annually
+    }
+  };
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  let users = [
+    { id: 1,  name: 'Ben',      plan: 'standard', billing: 'annual' },
+    { id: 2,  name: 'Kelly',    plan: 'standard', billing: 'annual' },
+    { id: 3,  name: 'Nicole',   plan: 'standard', billing: 'annual' },
+    { id: 4,  name: 'Kamron',   plan: 'standard', billing: 'annual' },
+    { id: 5,  name: 'Claire',   plan: 'standard', billing: 'annual' },
+    { id: 6,  name: 'Bruce',    plan: 'standard', billing: 'annual' },
+    { id: 7,  name: 'Jacob',    plan: 'standard', billing: 'annual' },
+    { id: 8,  name: 'Nataliia', plan: 'standard', billing: 'annual' },
+    { id: 9,  name: 'Toni',     plan: 'standard', billing: 'annual' },
+    { id: 10, name: 'Trevor',   plan: 'standard', billing: 'annual' },
+    { id: 12, name: 'Dylan',    plan: 'standard', billing: 'annual' },
+    { id: 11, name: 'Tasman',   plan: 'premium',  billing: 'annual' },
+  ];
+  let nextId = 13;
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // PRESETS
+  // ─────────────────────────────────────────────────────────────────────────────
+  const PRESETS = {
+    opt1h1: {
+      // Option 1 · Horizon 1: minimum buy-in — 4 Standard (annual) + Tasman Premium (monthly)
+      users: [
+        { name: 'Ben',    plan: 'standard', billing: 'annual'  },
+        { name: 'Nicole', plan: 'standard', billing: 'annual'  },
+        { name: 'Kamron', plan: 'standard', billing: 'annual'  },
+        { name: 'Claire', plan: 'standard', billing: 'annual'  },
+        { name: 'Tasman', plan: 'premium',  billing: 'monthly' },
+      ]
+    },
+    opt1post: {
+      // Option 1 · Post H1: Tasman moves back to Standard (stays monthly — no annual lock-in)
+      users: [
+        { name: 'Ben',    plan: 'standard', billing: 'annual'  },
+        { name: 'Nicole', plan: 'standard', billing: 'annual'  },
+        { name: 'Kamron', plan: 'standard', billing: 'annual'  },
+        { name: 'Claire', plan: 'standard', billing: 'annual'  },
+        { name: 'Tasman', plan: 'standard', billing: 'monthly' },
+      ]
+    },
+    opt2h1: {
+      // Option 2 · Horizon 1: full team (excl. Kelly) — 10 Standard annual + Tasman Premium monthly
+      users: [
+        { name: 'Ben',      plan: 'standard', billing: 'annual'  },
+        { name: 'Nicole',   plan: 'standard', billing: 'annual'  },
+        { name: 'Kamron',   plan: 'standard', billing: 'annual'  },
+        { name: 'Claire',   plan: 'standard', billing: 'annual'  },
+        { name: 'Bruce',    plan: 'standard', billing: 'annual'  },
+        { name: 'Jacob',    plan: 'standard', billing: 'annual'  },
+        { name: 'Nataliia', plan: 'standard', billing: 'annual'  },
+        { name: 'Toni',     plan: 'standard', billing: 'annual'  },
+        { name: 'Trevor',   plan: 'standard', billing: 'annual'  },
+        { name: 'Dylan',    plan: 'standard', billing: 'annual'  },
+        { name: 'Tasman',   plan: 'premium',  billing: 'monthly' },
+      ]
+    },
+    opt2post: {
+      // Option 2 · Post H1: Tasman moves back to Standard (stays monthly — no annual lock-in)
+      users: [
+        { name: 'Ben',      plan: 'standard', billing: 'annual'  },
+        { name: 'Nicole',   plan: 'standard', billing: 'annual'  },
+        { name: 'Kamron',   plan: 'standard', billing: 'annual'  },
+        { name: 'Claire',   plan: 'standard', billing: 'annual'  },
+        { name: 'Bruce',    plan: 'standard', billing: 'annual'  },
+        { name: 'Jacob',    plan: 'standard', billing: 'annual'  },
+        { name: 'Nataliia', plan: 'standard', billing: 'annual'  },
+        { name: 'Toni',     plan: 'standard', billing: 'annual'  },
+        { name: 'Trevor',   plan: 'standard', billing: 'annual'  },
+        { name: 'Dylan',    plan: 'standard', billing: 'annual'  },
+        { name: 'Tasman',   plan: 'standard', billing: 'monthly' },
+      ]
+    },
+  };
+
+  let activePreset = null;
+
+  function loadPreset(key) {
+    activePreset = key;
+    nextId = 1;
+    users = PRESETS[key].users.map(u => ({ ...u, id: nextId++ }));
+    // Highlight active preset button
+    ['opt1h1','opt1post','opt2h1','opt2post'].forEach(k => {
+      const btn = document.getElementById('preset-' + k);
+      if (btn) btn.classList.toggle('active', k === key);
+    });
+    updateAll();
+  }
+
+  function clearActivePreset() {
+    activePreset = null;
+    ['opt1h1','opt1post','opt2h1','opt2post'].forEach(k => {
+      const btn = document.getElementById('preset-' + k);
+      if (btn) btn.classList.remove('active');
+    });
+  }
+
+  // ── HELPERS ──────────────────────────────────────────────────────────────────
+
+  function seatPrice(plan, billing) { return PRICES[plan][billing]; }
+  function fmtNzd(n) { return 'NZ$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── ROSTER ───────────────────────────────────────────────────────────────────
+
+  function renderRoster() {
+    const tbody = document.getElementById('roster-body');
+    tbody.innerHTML = '';
+    users.forEach(u => {
+      const price = seatPrice(u.plan, u.billing);
+      const priceMo = seatPrice(u.plan, 'monthly');
+      const saving = u.billing === 'annual' && priceMo > price
+        ? `<span class="saving">saves ${fmtNzd((priceMo - price) * 12)}/yr</span>` : '';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <input class="name-input" type="text" value="${escHtml(u.name)}"
+            onchange="updateName(${u.id}, this.value)" placeholder="Name">
+        </td>
+        <td>
+          <select class="plan-select ${u.plan === 'premium' ? 'premium' : ''}"
+            onchange="updatePlan(${u.id}, this.value)">
+            <option value="standard" ${u.plan === 'standard' ? 'selected' : ''}>Standard</option>
+            <option value="premium"  ${u.plan === 'premium'  ? 'selected' : ''}>Premium</option>
+          </select>
+        </td>
+        <td>
+          <div class="row-billing">
+            <button class="${u.billing === 'annual'  ? 'active' : ''}"
+              onclick="updateBilling(${u.id}, 'annual')">Yr</button>
+            <button class="${u.billing === 'monthly' ? 'active monthly-active' : ''}"
+              onclick="updateBilling(${u.id}, 'monthly')">Mo</button>
+          </div>
+        </td>
+        <td class="seat-cost">
+          ${fmtNzd(price)}/mo ${saving}
+        </td>
+        <td>
+          <button class="remove-btn" onclick="removeUser(${u.id})" title="Remove">×</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── UPDATE FUNCTIONS ──────────────────────────────────────────────────────────
+
+  function updateName(id, val)    { const u = users.find(u => u.id === id); if (u) u.name = val; clearActivePreset(); updateAll(); }
+  function updatePlan(id, val)    { const u = users.find(u => u.id === id); if (u) u.plan = val; clearActivePreset(); updateAll(); }
+  function updateBilling(id, val) { const u = users.find(u => u.id === id); if (u) u.billing = val; clearActivePreset(); updateAll(); }
+  function removeUser(id)         { users = users.filter(u => u.id !== id); clearActivePreset(); updateAll(); }
+
+  function setAllBilling(cycle) {
+    users.forEach(u => u.billing = cycle);
+    clearActivePreset(); updateAll();
+  }
+
+  function addUser() {
+    users.push({ id: nextId++, name: 'New user', plan: 'standard', billing: 'annual' });
+    updateAll();
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('.name-input');
+      if (inputs.length) { const l = inputs[inputs.length - 1]; l.focus(); l.select(); }
+    }, 50);
+  }
+
+  // ── TOTALS ───────────────────────────────────────────────────────────────────
+
+  function updateTotals() {
+    // Actual monthly cost (per user's own billing cycle)
+    let totalNzdM = 0;
+    users.forEach(u => { totalNzdM += seatPrice(u.plan, u.billing); });
+
+    // Count billing mixes
+    const monthlyCount = users.filter(u => u.billing === 'monthly').length;
+    const annualCount  = users.filter(u => u.billing === 'annual').length;
+    const hasMixed = monthlyCount > 0 && annualCount > 0;
+
+    // Std / prem counts
+    const stdN  = users.filter(u => u.plan === 'standard').length;
+    const premN = users.filter(u => u.plan === 'premium').length;
+
+    // Annual total (sum of each user's annual commitment)
+    // Monthly users: price × 12; Annual users: price × 12 (same math, already committed)
+    const totalNzdY = totalNzdM * 12;
+
+    // Savings: difference between all-monthly vs actual
+    const allMonthlyM = users.reduce((s, u) => s + seatPrice(u.plan, 'monthly'), 0);
+    const savings = (allMonthlyM - totalNzdM) * 12;
+
+    // Main totals
+    document.getElementById('total-nzd').textContent = fmtNzd(totalNzdM);
+    document.getElementById('total-sub').textContent = hasMixed
+      ? `NZD · ${annualCount} annual, ${monthlyCount} monthly`
+      : `NZD · all ${annualCount ? 'annual' : 'monthly'}`;
+
+    document.getElementById('total-annual-nzd').textContent = fmtNzd(totalNzdY);
+    document.getElementById('total-annual-sub').textContent = 'NZD (12 × monthly)';
+
+    // Headcount
+    document.getElementById('headcount').textContent = users.length;
+    const parts = [];
+    if (stdN  > 0) parts.push(`${stdN} Std`);
+    if (premN > 0) parts.push(`${premN} Prem`);
+    document.getElementById('headcount-sub').textContent = parts.join(' · ');
+
+    // Mixed billing alert
+    const mixedEl = document.getElementById('mixed-alert');
+    const mixedTxt = document.getElementById('mixed-alert-text');
+    if (hasMixed) {
+      mixedEl.classList.add('visible');
+      mixedTxt.textContent = `Mixed billing: ${annualCount} seat${annualCount !== 1 ? 's' : ''} annual, ${monthlyCount} seat${monthlyCount !== 1 ? 's' : ''} monthly. Annual seats save 20% vs monthly.`;
+    } else {
+      mixedEl.classList.remove('visible');
+    }
+
+    // Seat type breakdown
+    const stdRow  = document.getElementById('breakdown-standard');
+    const premRow = document.getElementById('breakdown-premium');
+    const savRow  = document.getElementById('breakdown-savings');
+
+    if (stdN > 0) {
+      const stdUsers = users.filter(u => u.plan === 'standard');
+      const stdTotal = stdUsers.reduce((s, u) => s + seatPrice(u.plan, u.billing), 0);
+      const stdAnnM  = stdUsers.filter(u => u.billing === 'annual').length;
+      const stdMoM   = stdUsers.filter(u => u.billing === 'monthly').length;
+      const billingNote = stdAnnM > 0 && stdMoM > 0
+        ? ` · ${stdAnnM} yr / ${stdMoM} mo`
+        : stdAnnM > 0 ? ' · annual' : ' · monthly';
+      stdRow.style.display = 'flex';
+      document.getElementById('std-count-label').textContent  = `${stdN} seat${stdN !== 1 ? 's' : ''}`;
+      document.getElementById('std-subtotal').textContent      = fmtNzd(stdTotal) + '/mo';
+      document.getElementById('std-billing-note').textContent  = billingNote;
+    } else { stdRow.style.display = 'none'; }
+
+    if (premN > 0) {
+      const premUsers = users.filter(u => u.plan === 'premium');
+      const premTotal = premUsers.reduce((s, u) => s + seatPrice(u.plan, u.billing), 0);
+      const premAnnM  = premUsers.filter(u => u.billing === 'annual').length;
+      const premMoM   = premUsers.filter(u => u.billing === 'monthly').length;
+      const billingNote = premAnnM > 0 && premMoM > 0
+        ? ` · ${premAnnM} yr / ${premMoM} mo`
+        : premAnnM > 0 ? ' · annual' : ' · monthly';
+      premRow.style.display = 'flex';
+      document.getElementById('prem-count-label').textContent  = `${premN} seat${premN !== 1 ? 's' : ''}`;
+      document.getElementById('prem-subtotal').textContent      = fmtNzd(premTotal) + '/mo';
+      document.getElementById('prem-billing-note').textContent  = billingNote;
+    } else { premRow.style.display = 'none'; }
+
+    // Annual savings row
+    if (savings > 0.01) {
+      savRow.style.display = 'flex';
+      document.getElementById('savings-amount').textContent = fmtNzd(savings);
+      document.getElementById('savings-note').textContent   = 'saved vs all-monthly/year';
+    } else { savRow.style.display = 'none'; }
+
+    // Min-seat warning
+    document.getElementById('min-warning').classList.toggle('visible', users.length < 5);
+  }
+
+  // ── COMPARISON ───────────────────────────────────────────────────────────────
+
+  function updateComparison() {
+    const n = users.length;
+    if (n === 0) return;
+
+    // Comparison always uses annual pricing (best-case / recommended)
+    function sc(stdN, premN) {
+      return {
+        mo: PRICES.standard.annual * stdN + PRICES.premium.annual * premN,
+        yr: (PRICES.standard.annual * stdN + PRICES.premium.annual * premN) * 12,
+      };
+    }
+
+    const currentStd  = users.filter(u => u.plan === 'standard').length;
+    const currentPrem = users.filter(u => u.plan === 'premium').length;
+
+    // For "current mix" in comparison, use each user's actual billing
+    const currentMo = users.reduce((s, u) => s + seatPrice(u.plan, u.billing), 0);
+    const scenarios = {
+      current:  { mo: currentMo, yr: currentMo * 12 },
+      allStd:   sc(n, 0),
+      default:  sc(n - 1, 1),
+      allPrem:  sc(0, n),
+    };
+
+    function setCard(prefix, s, subText) {
+      document.getElementById(prefix + '-nzd').textContent = fmtNzd(s.mo) + '/mo';
+      document.getElementById(prefix + '-sub').textContent = fmtNzd(s.yr) + '/yr · ' + subText;
+    }
+
+    const parts = [];
+    if (currentStd  > 0) parts.push(`${currentStd} Standard`);
+    if (currentPrem > 0) parts.push(`${currentPrem} Premium`);
+    document.getElementById('comp-current-note').textContent =
+      `${parts.join(' + ') || '0 seats'} · ${n} member${n !== 1 ? 's' : ''}.`;
+
+    const billingLabel = users.every(u => u.billing === 'annual') ? 'annual'
+      : users.every(u => u.billing === 'monthly') ? 'monthly' : 'mixed billing';
+    setCard('comp-current',  scenarios.current,  billingLabel);
+    setCard('comp-all-std',  scenarios.allStd,   'annual');
+    setCard('comp-default',  scenarios.default,  'annual');
+    setCard('comp-all-prem', scenarios.allPrem,  'annual');
+  }
+
+  // ── MAIN ─────────────────────────────────────────────────────────────────────
+
+  function updateAll() { renderRoster(); updateTotals(); updateComparison(); }
+  updateAll();
+</script>
+</body>
+</html>
